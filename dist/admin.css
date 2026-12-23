@@ -82,6 +82,16 @@
 .owner-check span{margin-left:auto}
 #owner-preview{max-height:230px;border-radius:9px}
 #admin .owner-edit .owner-btn{min-height:44px;padding-inline:20px}
+#admin-section{display:none}
+.owner-backup{padding:clamp(17px,3vw,28px);border:1px solid #dedfe2;border-radius:14px;background:white;display:grid;justify-items:start;gap:15px}
+.owner-backup p{max-width:68ch;line-height:1.55;color:#454951}
+.owner-backup button,.copy-row button{min-height:44px}
+#owner-snapshots>.owner-status{margin:15px 0}
+.copy-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:15px 18px}
+.copy-row+.copy-row{border-top:1px solid #e9eaec}
+.owner-stats button,.owner-edit label,.owner-check span,.owner-copy,.admin-bar>div:first-child{min-width:0;overflow-wrap:anywhere}
+#admin .owner-edit{grid-template-columns:minmax(0,1fr)}
+.owner-edit input:not([type=checkbox]),.owner-edit select{width:100%;max-width:100%}
 @media(max-width:1100px){
  .owner-row{grid-template-columns:1.2fr 1fr}
  .owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -94,9 +104,15 @@
  .owner-tabs{display:flex;overflow:auto;padding:4px;scrollbar-width:thin}
  .owner-tabs button{padding:11px 12px;gap:7px;font-size:.91rem}
  .admin-area{padding-inline:17px;scroll-padding-top:140px}
- .owner-foot:has([data-action=logout]){display:block;position:absolute;right:13px;bottom:12px;z-index:5}
- .admin-area{padding-bottom:78px}
- #admin .owner-foot [data-action=logout]{background:var(--ink);min-height:38px}
+ #admin-sidebar:has(#admin-section){display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 14px}
+ #admin-sidebar:has(#admin-section) .owner-tabs,#admin-sidebar:not(:has(.owner-tabs button)){display:none}
+ #admin-section{display:block;flex:1;min-width:0;font:inherit;font-weight:700;min-height:44px;color:var(--ink);background:var(--yellow);border:0;border-radius:8px;padding:5px 10px}
+ .owner-foot:has([data-action=logout]){display:block;margin:0}
+ .admin-area{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ #admin .owner-foot [data-action=logout]{background:var(--ink);min-height:44px}
+ .admin-frame:not(:has(.owner-tabs button)){grid-template-rows:minmax(0,1fr)}
+ #admin .owner-edit input,#admin .owner-edit select{font-size:1rem}
+ #admin .owner-btn{min-height:44px}
  #approved-reviews:not(:empty){grid-template-columns:1fr}
 }
 @media(max-width:600px){
@@ -104,7 +120,7 @@
  #admin #admin-title{font-size:1.75rem}
  #admin #admin-kicker{font-size:.82rem}
  .admin-controls{gap:5px}
- .admin-controls button{padding:0 7px;min-width:38px;min-height:40px}
+ .admin-controls button{padding:0 7px;min-width:44px;min-height:44px}
  .owner-stats{gap:10px;margin-bottom:24px}
  .owner-stats button{gap:12px;font-size:.92rem;padding:14px}
  .owner-stats button b{font-size:1.9rem}
@@ -119,3 +135,13 @@
  .owner-review{padding:16px}
 }
 @media(max-height:540px){.admin-bar,#admin-feedback:not(:empty){position:static}}
+@media(max-width:410px){
+ .admin-bar{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0}
+ .admin-controls{justify-content:flex-end}
+ #admin #admin-kicker{margin-bottom:4px}
+ #admin-feedback:not(:empty){position:static}
+ .admin-area{scroll-padding-top:160px}
+ .owner-edit .owner-actions{justify-content:flex-start}
+ .owner-row{padding:12px}
+ .copy-row{padding:14px}
+}

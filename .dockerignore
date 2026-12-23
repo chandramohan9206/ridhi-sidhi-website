@@ -1,5 +1,6 @@
 *
 !server.mjs
 !database.mjs
+!snapshots.mjs
 !dist
 !dist/**

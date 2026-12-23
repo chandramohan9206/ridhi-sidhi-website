@@ -2,6 +2,8 @@
 import {createServer} from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {openStore} from './database.mjs';
+import {snapshots} from './snapshots.mjs';
+import {createReadStream} from 'node:fs';
 import {isIP} from 'node:net';
 import {readFileSync,existsSync,mkdirSync,chownSync,lstatSync} from 'node:fs';
 import {join,dirname,resolve,isAbsolute} from 'node:path';
@@ -17,6 +19,8 @@ const types=new Set(['booking','review']);
 export function shopServer({key,filename,origin,railway=false}){
  if(!key||key.length<20)throw Error('Set an owner key of at least 20 characters.');
  const {db,read,write,healthy}=openStore(filename,()=>Shop.newStore());
+ const backups=snapshots(db,filename);
+ backups.start();
  const sessions=new Map(), limits=new Map(), secure=origin.startsWith('https://');
  function limited(remote,type,number){
    const minute=Math.floor(Date.now()/60000);
@@ -64,10 +68,11 @@ export function shopServer({key,filename,origin,railway=false}){
    if(req.method==='GET'){
     if(path==='/api/shop')return send(200,Shop.publicData(read('site')));
     if(path==='/api/admin')return owner?send(200,read()):unauthorized();
+    if(path==='/api/backups')return owner?send(200,backups.status()):unauthorized();
     return send(404,{error:'Unknown page.'});
    }
    if(req.method!=='POST'||req.headers.origin!==expected||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(403,{error:'Invalid request.'});
-   if(path==='/api/manage'&&!owner)return unauthorized();
+   if((path==='/api/manage'||path==='/api/backup')&&!owner)return unauthorized();
    const forwarded=req.headers['x-real-ip'];
    const ip=railway&&typeof forwarded==='string'&&isIP(forwarded)?forwarded:req.socket.remoteAddress;
    if(limited(ip,path==='/api/login'?'login':'write',path==='/api/login'?8:owner?160:24))return send(429,{error:'Too many requests. Please wait a minute.'});
@@ -90,6 +95,21 @@ export function shopServer({key,filename,origin,railway=false}){
     cookie(token,28800);return send(200,{ok:true});
    }
    if(path==='/api/logout'){sessions.delete(sid);cookie('',0);return send(200,{ok:true})}
+   if(path==='/api/backup'){
+     if(limited(ip,'backup',10))return send(429,{error:'Wait a minute before downloading another copy.'});
+     let file;
+     try{file=backups.download(input.date)}
+     catch{return send(503,{error:'Unable to make a copy. Check available storage.'})}
+     if(!file)return send(404,{error:'Copy unavailable. Refresh the dashboard.'});
+     const name='ridhi-sidhi-'+file.date.split('-').reverse().join('-')+'.sqlite';
+     res.setHeader('Content-Type','application/octet-stream');
+     res.setHeader('Content-Disposition','attachment; filename="'+name+'"');
+     const stream=createReadStream(file.path);
+     stream.on('error',()=>res.destroy());
+     res.on('close',()=>stream.destroy());
+     stream.pipe(res);
+     return;
+   }
    const admin=path==='/api/manage';
    if(!admin&&(path!=='/api/submit'||!types.has(input.op)))return send(403,{error:'Unsupported request.'});
    db.exec('BEGIN IMMEDIATE');
@@ -108,7 +128,7 @@ export function shopServer({key,filename,origin,railway=false}){
    return send(200,admin?{state,id}:{id});
   }catch(err){if(!res.headersSent)send(500,{error:'Could not process the request.'});else res.end()}
  });
- server.on('close',()=>db.close());
+ server.on('close',()=>{backups.stop();db.close()});
  return server;
 }
 export function runtime(env){

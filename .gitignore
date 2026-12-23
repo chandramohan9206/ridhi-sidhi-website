@@ -2,6 +2,7 @@
 .env.*
 *.sqlite
 *.sqlite-*
+*.sqlite.backups/
 *.db
 data/
 node_modules/

@@ -92,8 +92,12 @@ async function refreshShop(){
 }
 function layout(){
  const names=headings();
- const icons=['i-detail','i-date','i-tool','i-check','i-star','i-expand'];
+ if(shared)names.backups=tr('Backups','बैकअप');
+ const icons=['i-detail','i-date','i-tool','i-check','i-star','i-expand','i-copy'];
  side.innerHTML='<div class="owner-logo"><b>RS</b> Ridhi Sidhi</div><div class="owner-tabs">'+(adminData?Object.keys(names).map((k,i)=>'<button type="button" data-action="goto" data-id="'+k+'" aria-pressed="'+(view===k)+'"><svg class="icon" aria-hidden="true"><use href="#'+icons[i]+'"/></svg>'+names[k]+'</button>').join(''):'')+'</div><div class="owner-foot">'+(shared&&adminData?btn('logout',tr('Sign out','लॉग आउट')):'')+btn('back',tr('View website','वेबसाइट देखें'))+'</div>';
+ if(adminData&&shared){
+   side.insertAdjacentHTML('afterbegin','<select id="admin-section" aria-label="'+tr('Dashboard section','डैशबोर्ड सेक्शन')+'">'+options(Object.keys(names),view,k=>names[k])+'</select>');
+ }
  $('#admin-title').textContent=adminData?names[view]:tr('Owner sign-in','एडमिन लॉगिन');
  $('#admin-kicker').textContent=(shared?tr('Shop management','सेंटर प्रबंधन'):limited?tr('Temporary demo · this tab','अस्थायी डेमो'):tr('Demo · this browser only','डेमो · सिर्फ़ यह ब्राउज़र'))+'   /   '+stamp();
  $('#admin-language').textContent=tr('हिंदी','English');
@@ -105,6 +109,9 @@ function login(){
  adminData=null;layout();
  main.innerHTML='<form class="owner-edit owner-auth" id="owner-auth"><h3>'+tr('Open dashboard','डैशबोर्ड खोलें')+'</h3><label>'+tr('Owner access key','एडमिन एक्सेस की')+'<input name="secret" type="password" required maxlength="256" autocomplete="current-password"></label><button class="owner-btn primary">'+tr('Sign in','लॉगिन करें')+'</button></form>';
 }
+side.addEventListener('change',e=>{
+ if(e.target.id==='admin-section')navigate(e.target.value);
+});
 async function loadAdmin(){
  tell('');editing=null;main.innerHTML=blank(tr('Loading…','लोड हो रहा है…'));
  try{
@@ -133,7 +140,47 @@ function overview(){
  return '<div class="owner-stats">'+stats.map(([title,total,key,choice])=>'<button type="button" data-action="stat" data-id="'+key+'" data-choice="'+choice+'"><span>'+title+'</span><b>'+total+'</b></button>').join('')+'</div>'+
  '<div class="owner-tools"><h3>'+tr('Upcoming requests','आने वाली बुकिंग')+'</h3>'+btn('new',tr('Add booking','बुकिंग जोड़ें'),'','primary')+'</div>'+
  '<div class="owner-list">'+(upcoming.slice(0,5).map(bookingRow).join('')||empty())+'</div><div class="owner-tools">'+btn('goto',tr('All bookings','सभी बुकिंग'),'bookings')+'</div>'+
- '<p class="owner-note">'+(shared?tr('Direct website requests appear here. Add phone and WhatsApp bookings manually.','वेबसाइट की बुकिंग यहाँ दिखेगी। फ़ोन और WhatsApp की बुकिंग खुद जोड़ें।'):tr('Preview with sample data. Changes stay in this browser. WhatsApp messages are separate.','यह डेमो है। बदलाव इसी ब्राउज़र में सेव होंगे। WhatsApp मैसेज अलग हैं।'))+'</p>';
+ '<p class="owner-note">'+(shared?tr('Direct website requests appear here. Add phone and WhatsApp bookings manually.','वेबसाइट की बुकिंग यहाँ दिखेगी। फ़ोन और WhatsApp की बुकिंग खुद जोड़ें।'):tr('Preview with sample data. Changes stay in this browser. WhatsApp messages are separate.','यह डेमो है। बदलाव इसी ब्राउज़र में सेव होंगे। WhatsApp मैसेज अलग हैं।'))+'</p>'+
+ (shared?'<div class="owner-tools">'+btn('goto',tr('View backups','बैकअप देखें'),'backups')+'</div>':'');
+}
+function backupView(){
+ return '<section class="owner-backup"><h3>'+tr('Save a private copy','निजी कॉपी सेव करें')+'</h3>'+
+ '<p>'+tr('This file includes customer names, phone numbers, bookings, reviews, prices and uploaded photos. Store it on a secure device. The file is not encrypted.','इस फ़ाइल में ग्राहकों के नाम, फ़ोन नंबर, बुकिंग, रिव्यू, रेट और अपलोड की गई फ़ोटो हैं। फ़ाइल एन्क्रिप्टेड नहीं है। इसे सुरक्षित डिवाइस पर रखें।')+'</p>'+
+ btn('download',tr('Download current copy','अभी की कॉपी डाउनलोड करें'),'current','primary')+'</section>'+
+ '<div class="owner-tools"><h3>'+tr('Copies on this server','इस सर्वर पर कॉपियाँ')+'</h3></div>'+
+ '<p class="owner-note">'+tr('Changes are copied every five minutes. Up to seven daily copies stay on the same disk, space permitting. Download a copy regularly in case the disk is lost.','हर पाँच मिनट में बदलाव सेव होते हैं। जगह होने पर इसी डिस्क पर सात दिनों तक की कॉपियाँ रहती हैं। डिस्क खराब होने की स्थिति के लिए नियमित रूप से एक कॉपी डाउनलोड करें।')+'</p>'+
+ '<div id="owner-snapshots" aria-live="polite">'+blank(tr('Checking copies…','कॉपियाँ जाँची जा रही हैं…'))+'</div>';
+}
+async function loadCopies(){
+ const box=$('#owner-snapshots');
+ if(!box)return;
+ try{
+   const info=await api('backups');
+   if(!box.isConnected)return;
+   const message=info.failed?tr('Backup failed. Check server storage.','बैकअप नहीं हुआ। सर्वर की जगह जाँचें।'):info.current?tr('Latest changes saved','सभी बदलाव सेव हुए'):tr('New changes awaiting backup','अगले बैकअप में नए बदलाव सेव होंगे');
+   box.innerHTML='<p class="owner-status '+(info.failed?'s-Cancelled':info.current?'s-Completed':'s-Pending')+'">'+message+'</p>'+
+    '<div class="owner-list">'+(info.rows.map(row=>{
+      const time=new Date(row.updated).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
+      const size=row.size<1048576?Math.ceil(row.size/1024)+' KB':(row.size/1048576).toFixed(1)+' MB';
+      return '<div class="copy-row"><div class="owner-copy"><b>'+displayDate(row.date)+'</b><small>'+time+' IST · '+size+'</small></div>'+btn('download',tr('Download','डाउनलोड'),row.date)+'</div>';
+    }).join('')||empty())+'</div>';
+ }catch(e){if(box.isConnected){if(e.code===401)login();else box.textContent=tr('Refresh to try again.','दोबारा कोशिश के लिए रीफ़्रेश करें।')}}
+}
+async function downloadCopy(date){
+ const r=await fetch('/api/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date}),cache:'no-store'});
+ if(!r.ok){
+   const err=Error(r.status===401?tr('Sign in again.','फिर से लॉगिन करें।'):tr('Copy unavailable. Refresh or check storage.','कॉपी नहीं मिली। रीफ़्रेश करें या स्टोरेज जाँचें।'));
+   err.code=r.status;throw err;
+ }
+ const file=await r.blob();
+ if(!dialog.open||!adminData)return;
+ const a=document.createElement('a');
+ a.download=r.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'ridhi-sidhi.sqlite';
+ a.href=URL.createObjectURL(file);
+ dialog.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ tell(tr('Download requested. Check your downloads folder.','डाउनलोड फ़ोल्डर में फ़ाइल देखें।'));
+ await loadCopies();
 }
 function listView(){
  let rows=adminData[view];
@@ -220,7 +267,8 @@ function render(){
   const current=side.querySelector('[aria-pressed=true]');
   if(current)current.parentElement.scrollLeft=Math.max(0,current.offsetLeft-30);
  }
- main.innerHTML=editing?editor():view==='overview'?overview():listView();
+ main.innerHTML=editing?editor():view==='overview'?overview():view==='backups'?backupView():listView();
+ if(view==='backups')loadCopies();
  if(editing)previewTotal($('#owner-editor'));
  $('.admin-area').scrollTop=0;
 }
@@ -296,6 +344,7 @@ dialog.addEventListener('click',e=>{
  if(!button||busy)return;
  const {action,id,choice}=button.dataset,key=activeKey();
  if(action==='back'){dialog.close();return}
+ if(action==='download'){perform(()=>downloadCopy(id));return}
  if(action==='goto'||action==='stat'){navigate(id,choice);return}
  if(action==='new'||action==='edit'){
    tell('');editing=action==='new'?{}:adminData[key].find(r=>r.id===id);
